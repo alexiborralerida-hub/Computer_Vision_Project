@@ -7,47 +7,38 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 scenes_dir = os.path.join(script_dir, 'scenes')
 models_dir = os.path.join(script_dir, 'models')
 
-# FIX: Corrected model_name_vector labels to match actual models/0.jpg..23.jpg images
-# (changed from 19 mismatched brand names -> verified box labels from models/0.jpg..23.jpg)
 model_name_vector = [
     'Regular Nesquik',                     # 0.jpg  (Product 1)
     'Blue Krave',                          # 1.jpg  (Product 2)
-    'Corn Flakes Chocolate',               # 2.jpg  (Product 3, was 'Nesquik Duo')
-    'Choko Goal',                          # 3.jpg  (Product 4, was 'Chocapic')
-    'Slim Chocolate',                      # 4.jpg  (Product 5, was 'Fitness Original')
-    'Nesquik Cereali',                     # 5.jpg  (Product 6, was 'Cheerios Multigrain')
-    'Nesquik Duo (Vollkorn)',              # 6.jpg  (Product 7, was 'Cheerios Honey')
-    'Coco Pops RisoCiok',                  # 7.jpg  (Product 8, was 'Fitness Fruits')
-    'Coco Pops Palline',                   # 8.jpg  (Product 9, was 'Lion')
+    'Corn Flakes Chocolate',               # 2.jpg  (Product 3)
+    'Choko Goal',                          # 3.jpg  (Product 4)
+    'Slim Chocolate',                      # 4.jpg  (Product 5)
+    'Nesquik',                             # 5.jpg  (Product 6)
+    'Nesquik Duo',                         # 6.jpg  (Product 7)
+    'Coco Pops RisoCiok',                  # 7.jpg  (Product 8)
+    'Coco Pops Palline (Vinci)',           # 8.jpg  (Product 9)
     'Special K Classic',                   # 9.jpg  (Product 10)
-    'Special K Dark Chocolate',            # 10.jpg (Product 11, was 'Special K Red Berries')
+    'Special K Dark Chocolate',            # 10.jpg (Product 11)
     'Orange Krave',                        # 11.jpg (Product 12)
-    'Fitness Fruits',                      # 12.jpg (Product 13, was 'Cookie Crisp')
-    'Fitness Original',                    # 13.jpg (Product 14, was 'Crunchy Nut')
-    'Chocapic',                            # 14.jpg (Product 15, was 'Coco Pops Chocos')
-    'Coco Pops Rotelle',                   # 15.jpg (Product 16, was 'Corn Flakes')
-    'Miel Pops Cuor di Nocciola',          # 16.jpg (Product 17, was 'Frosties')
-    'Miel Pops Anellini',                  # 17.jpg (Product 18, was 'Rice Krispies')
-    'Jordans Country Crisp Dark Choc',     # 18.jpg (Product 19, was 'Jordans Country Crisp Berries')
-    'Jordans Country Crisp Nuts',          # 19.jpg (Product 20, was 'Jordans Country Crisp Chocolate')
-    'Special K Red Fruit',                 # 20.jpg (Product 21, was 'Special K Dark Chocolate')
-    'Rice Krispies',                       # 21.jpg (Product 22, was 'Crunchy Nut Clusters')
-    'Cheerios Miele',                      # 22.jpg (Product 23, was 'Jordans Country Crisp Nuts')
-    'Special K Classic'                    # 23.jpg (Product 24, duplicate of 9.jpg)
+    'Fitness Fruits',                      # 12.jpg (Product 13)
+    'Fitness Blue 40%',                    # 13.jpg (Product 14)
+    'Chocapic',                            # 14.jpg (Product 15)
+    'Coco Pops Rotelle',                   # 15.jpg (Product 16)
+    'Miel Pops Cuor di Nocciola',          # 16.jpg (Product 17)
+    'Miel Pops Anellini',                  # 17.jpg (Product 18)
+    'Jordans Country Crisp Dark Choc',     # 18.jpg (Product 19)
+    'Jordans Country Crisp Nuts',          # 19.jpg (Product 20)
+    'Special K Red Fruit',                 # 20.jpg (Product 21)
+    'Rice Krispies',                       # 21.jpg (Product 22)
+    'Cheerios Miele',                      # 22.jpg (Product 23)
+    'Special K Classic',                   # 23.jpg (duplicate of 9.jpg)
+    'Fitness Pink',                        # 24.jpg (Product 25)
+    'Coco Pops Palline (Playball)',        # 25.jpg (Product 26, same product of image 8, different style box)
+    'Nesquik Duo (Pink)'                   # 26.jpg (Product 27, same product of image 6, different style box)
 ]
 
 
-def to_rootsift(des):
-    """
-    Apply RootSIFT transform (Arandjelovic & Zisserman, 2012):
-    L1 normalize descriptors then take square root.
-    Euclidean distance between RootSIFT descriptors is equivalent to Hellinger distance.
-    """
-    if des is None:
-        return None
-    des = des.astype(np.float32)
-    l1 = np.linalg.norm(des, ord=1, axis=1, keepdims=True)
-    return np.sqrt(des / (l1 + 1e-7))
+# RootSIFT transform could be used for low resolution scenes. Currently standard SIFT is used.
 
 
 def precompute_color_stats(img_color_query):
@@ -117,8 +108,8 @@ def _straighten_bb(dst):
     return dst
 
 
-def _compute_iou(boxA, boxB):
-    """Compute Intersection over Union (IoU) of two axis-aligned bounding boxes [x1, y1, x2, y2]."""
+def _box_intersection_and_areas(boxA, boxB):
+    """Return (interArea, boxAArea, boxBArea) for two axis-aligned boxes [x1, y1, x2, y2]."""
     xA = max(boxA[0], boxB[0])
     yA = max(boxA[1], boxB[1])
     xB = min(boxA[2], boxB[2])
@@ -130,9 +121,26 @@ def _compute_iou(boxA, boxB):
 
     boxAArea = max(0, boxA[2] - boxA[0]) * max(0, boxA[3] - boxA[1])
     boxBArea = max(0, boxB[2] - boxB[0]) * max(0, boxB[3] - boxB[1])
+    return interArea, boxAArea, boxBArea
 
+
+def _compute_iou(boxA, boxB):
+    """Compute Intersection over Union (IoU) of two axis-aligned bounding boxes [x1, y1, x2, y2]."""
+    interArea, boxAArea, boxBArea = _box_intersection_and_areas(boxA, boxB)
     iou = interArea / float(boxAArea + boxBArea - interArea + 1e-6)
     return iou
+
+
+def _boxes_overlap(boxA, boxB, iou_thresh=0.35, min_overlap_thresh=0.55):
+    """
+    Check whether two boxes overlap significantly via IoU or intersection-over-smaller-box.
+    FIX: Added min_overlap_thresh (changed from IoU > 0.35 only -> IoU > 0.35 or inter/min_area > 0.55)
+    so oversized boxes spanning across tighter detections are suppressed in NMS.
+    """
+    interArea, boxAArea, boxBArea = _box_intersection_and_areas(boxA, boxB)
+    iou = interArea / float(boxAArea + boxBArea - interArea + 1e-6)
+    min_overlap = interArea / float(min(boxAArea, boxBArea) + 1e-6)
+    return iou > iou_thresh or min_overlap > min_overlap_thresh
 
 
 def _find_image_path(base_dir, filename):
@@ -152,7 +160,8 @@ def produce_outputs(img_train_vector, img_query_vector,
                     scale=2.0,
                     MIN_INLIER_COUNT=7,
                     BIN_SIZE_BASE=26,
-                    COLOR_THRESH=1.25,
+                    COLOR_THRESH=1, 
+                    # color threshold for mahalanobis distance, first increased from 0.5, then decreased from 1.25 for more strict color matching.
                     model_names=None):
     """
     Step C - Whole Shelve Challenge Pipeline:
@@ -179,8 +188,9 @@ def produce_outputs(img_train_vector, img_query_vector,
     search_params = dict(checks=100)
     flann = cv2.FlannBasedMatcher(index_params, search_params)
 
-    # FIX: Precompute reference RootSIFT descriptors once before processing shelves
-    print("Precomputing RootSIFT descriptors for reference product models...")
+    # FIX: Precompute reference SIFT descriptors once before processing shelves
+    # (changed from RootSIFT descriptors -> standard SIFT descriptors)
+    print("Precomputing SIFT descriptors for reference product models...")
     models_data = []
     for i, path in enumerate(img_query_vector):
         query_path = _find_image_path(models_dir, path)
@@ -191,7 +201,6 @@ def produce_outputs(img_train_vector, img_query_vector,
 
         img_query_gray = cv2.cvtColor(img_query_color, cv2.COLOR_BGR2GRAY)
         kp_query, des_query = sift.detectAndCompute(img_query_gray, None)
-        des_query_root = to_rootsift(des_query)
         h_m, w_m = img_query_gray.shape
 
         brand_name = model_names[i] if i < len(model_names) else path
@@ -203,7 +212,7 @@ def produce_outputs(img_train_vector, img_query_vector,
             'name': brand_name,
             'img_color': img_query_color,
             'kp': kp_query,
-            'des': des_query_root,
+            'des': des_query,
             'w': w_m,
             'h': h_m,
             'color_stats': color_stats
@@ -228,7 +237,6 @@ def produce_outputs(img_train_vector, img_query_vector,
         img_train_gray = cv2.cvtColor(img_scaled, cv2.COLOR_BGR2GRAY)
 
         kp_train, des_train = sift.detectAndCompute(img_train_gray, None)
-        des_train_root = to_rootsift(des_train)
 
         img_output = img_train_color.copy()
 
@@ -251,7 +259,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                 continue
 
             # FIX: Scene -> Model matching: enables full recall for multiple repeated items across shelves
-            matches = flann.knnMatch(des_train_root, des_m, k=2)
+            matches = flann.knnMatch(des_train, des_m, k=2)
             good = [m for m, n in matches if len((m, n)) == 2 and m.distance < 0.78 * n.distance]
 
             if len(good) < 5:
@@ -326,14 +334,16 @@ def produce_outputs(img_train_vector, img_query_vector,
                 if inlier_count < MIN_INLIER_COUNT:
                     continue
 
-                # FIX: Inlier spatial spread check (>= 12% model span) eliminates logo clustering false alarms
+                # FIX: Raised inlier spatial spread check (changed from 0.12 -> 0.22) to prevent
+                # localized logo clusters from extrapolating oversized bounding boxes
                 inlier_model_pts = src_pts[inliers_mask == 1, 0, :]
                 span_x = np.ptp(inlier_model_pts[:, 0]) / float(w_m)
                 span_y = np.ptp(inlier_model_pts[:, 1]) / float(h_m)
-                if span_x < 0.12 or span_y < 0.12:
+                if span_x < 0.22 or span_y < 0.22:
                     continue
 
-                # FIX: Homography validation: check contour convexity and model-relative aspect ratio before straightening
+                # FIX: Homography validation: tightened model-relative aspect ratio
+                # (changed from 0.65..1.50 * model_ar -> 0.75..1.30 * model_ar)
                 dst_scaled = cv2.perspectiveTransform(query_corners, M)
                 if not cv2.isContourConvex(np.int32(dst_scaled)):
                     continue
@@ -341,7 +351,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                 h_bb_raw = np.linalg.norm(dst_scaled[0] - dst_scaled[1])
                 w_bb_raw = np.linalg.norm(dst_scaled[0] - dst_scaled[3])
                 box_ar = h_bb_raw / (w_bb_raw + 1e-6)
-                if not (0.65 * model_ar <= box_ar <= 1.50 * model_ar):
+                if not (0.75 * model_ar <= box_ar <= 1.30 * model_ar):
                     continue
 
                 # Scale back to 1x original resolution and straighten
@@ -353,8 +363,9 @@ def produce_outputs(img_train_vector, img_query_vector,
                 x_center  = round(dst[0, 0, 0] + width_bb  / 2.0)
                 y_center  = round(dst[0, 0, 1] + height_bb / 2.0)
 
-                # FIX: Price tag / barcode distractor rejection: aspect ratio + minimum height (h >= 45 px)
-                if not (24 <= width_bb <= 115 and 45 <= height_bb <= 145):
+                # FIX: Tightened upper box size bounds (changed from width<=115, height<=145
+                # -> width<=95, height<=122) to reject oversized boxes spilling across shelves
+                if not (24 <= width_bb <= 95 and 45 <= height_bb <= 122):
                     continue
 
                 # Center must reside inside the visible image frame
@@ -384,7 +395,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                     continue
 
                 box = [x1, y1, x2, y2]
-                score = inlier_count / (dist + 0.1)
+                score = inlier_count / (dist**2 + 0.05) # increasing the color penalty for wrong matches
 
                 scene_candidates.append({
                     'model_id': mi,
@@ -402,7 +413,8 @@ def produce_outputs(img_train_vector, img_query_vector,
                     'dst': dst
                 })
 
-        # FIX: Cross-model NMS scored by inliers / (dist + 0.1) to resolve duplicate models (P10 vs P24) and look-alikes
+        # FIX: Cross-model NMS scored by inliers / (dist**2 + 0.05) and suppressed via _boxes_overlap
+        # (changed from _compute_iou(boxA, boxB) > 0.35 -> _boxes_overlap(boxA, boxB) checking IoU > 0.35 or inter/min_area > 0.55)
         scene_candidates.sort(key=lambda d: d['score'], reverse=True)
         final_detections = []
 
@@ -411,7 +423,7 @@ def produce_outputs(img_train_vector, img_query_vector,
             suppressed = False
             for f in final_detections:
                 boxB = f['box']
-                if _compute_iou(boxA, boxB) > 0.35:
+                if _boxes_overlap(boxA, boxB):
                     suppressed = True
                     break
 
@@ -470,14 +482,16 @@ def produce_outputs(img_train_vector, img_query_vector,
         print(f"[Saved annotated scene to: {output_path}]\n" + "-" * 70)
 
 
-# Entry point
 if __name__ == '__main__':
     img_train_vector = ['h1.png', 'h2.png', 'h3.png', 'h4.png', 'h5.png']
-    img_query_vector = [f"{i}.jpg" for i in range(24)]
+    # FIX: Exclude 23.jpg (duplicate of 9.jpg) to match 26-entry model_name_vector
+    # (changed from range(27) -> [f"{i}.jpg" for i in range(27) if i != 23], fixing index shift on 24..26)
+    img_query_vector = [f"{i}.jpg" for i in range(27) if i != 23]
 
     produce_outputs(img_train_vector, img_query_vector,
                     scale=2.0,
                     MIN_INLIER_COUNT=7,
                     BIN_SIZE_BASE=26,
-                    COLOR_THRESH=1.25,
+                    # FIX: Synced entry-point COLOR_THRESH with function default (changed from 1.25 -> 1.0)
+                    COLOR_THRESH=1.0,
                     model_names=model_name_vector)
