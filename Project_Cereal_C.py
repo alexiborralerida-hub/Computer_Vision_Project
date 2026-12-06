@@ -161,7 +161,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                     MIN_INLIER_COUNT=7,
                     BIN_SIZE_BASE=26,
                     COLOR_THRESH=1, 
-                    # color threshold for mahalanobis distance, first increased from 0.5, then decreased from 1.25 for more strict color matching.
+                    # Color threshold for mahalanobis distance, first increased from 0.5, then decreased from 1.25 for more strict color matching.
                     model_names=None):
     """
     Step C - Whole Shelve Challenge Pipeline:
@@ -301,7 +301,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                 gx = int(vx // BIN_SIZE)
                 gy = int(vy // BIN_SIZE)
 
-                # FIX: GHT voting strictly on barycenter (gy, gx); removed raw keypoint pollution
+                # Changed from raw keypoint to GHT voting strictly on barycenter (gy, gx)
                 if 0 <= gx < grid_w and 0 <= gy < grid_h:
                     bin_matches.setdefault((gy, gx), []).append(m)
 
@@ -333,16 +333,15 @@ def produce_outputs(img_train_vector, img_query_vector,
                 inlier_count = int(np.sum(inliers_mask))
                 if inlier_count < MIN_INLIER_COUNT:
                     continue
-
-                # FIX: Raised inlier spatial spread check (changed from 0.12 -> 0.22) to prevent
-                # localized logo clusters from extrapolating oversized bounding boxes
+    
                 inlier_model_pts = src_pts[inliers_mask == 1, 0, :]
                 span_x = np.ptp(inlier_model_pts[:, 0]) / float(w_m)
                 span_y = np.ptp(inlier_model_pts[:, 1]) / float(h_m)
+                # Raised inlier spatial spread check (changed from 0.12 -> 0.22)
                 if span_x < 0.22 or span_y < 0.22:
                     continue
 
-                # FIX: Homography validation: tightened model-relative aspect ratio
+                # Changed Homography validation: tightened model-relative aspect ratio
                 # (changed from 0.65..1.50 * model_ar -> 0.75..1.30 * model_ar)
                 dst_scaled = cv2.perspectiveTransform(query_corners, M)
                 if not cv2.isContourConvex(np.int32(dst_scaled)):
@@ -363,8 +362,10 @@ def produce_outputs(img_train_vector, img_query_vector,
                 x_center  = round(dst[0, 0, 0] + width_bb  / 2.0)
                 y_center  = round(dst[0, 0, 1] + height_bb / 2.0)
 
-                # FIX: Tightened upper box size bounds (changed from width<=115, height<=145
-                # -> width<=95, height<=122) to reject oversized boxes spilling across shelves
+                # FIX: Tightened upper box size bounds (changed from width<=115, height<=145 to width<=95, height<=122) 
+                # to reject oversized boxes spilling across shelves
+                # Assumes known box sizes after checking the outputs of the first run 
+                # Could remove to make all box restrictions size invariant
                 if not (24 <= width_bb <= 95 and 45 <= height_bb <= 122):
                     continue
 
@@ -389,7 +390,7 @@ def produce_outputs(img_train_vector, img_query_vector,
                 # Tiered colour threshold: low-inlier detections require stricter colour match
                 if inlier_count < 8 and dist > 0.70:
                     continue
-                if inlier_count < 11 and dist > 0.95:
+                if inlier_count < 11 and dist > 0.90:
                     continue
                 if dist > COLOR_THRESH:
                     continue
@@ -484,14 +485,13 @@ def produce_outputs(img_train_vector, img_query_vector,
 
 if __name__ == '__main__':
     img_train_vector = ['h1.png', 'h2.png', 'h3.png', 'h4.png', 'h5.png']
-    # FIX: Exclude 23.jpg (duplicate of 9.jpg) to match 26-entry model_name_vector
-    # (changed from range(27) -> [f"{i}.jpg" for i in range(27) if i != 23], fixing index shift on 24..26)
+    # Exclude 23.jpg (duplicate of 9.jpg) to match 26-entry model_name_vector
     img_query_vector = [f"{i}.jpg" for i in range(27) if i != 23]
 
     produce_outputs(img_train_vector, img_query_vector,
                     scale=2.0,
                     MIN_INLIER_COUNT=7,
                     BIN_SIZE_BASE=26,
-                    # FIX: Synced entry-point COLOR_THRESH with function default (changed from 1.25 -> 1.0)
+                    # Synced entry-point COLOR_THRESH with function default (changed from 1.25 -> 1.0)
                     COLOR_THRESH=1.0,
                     model_names=model_name_vector)

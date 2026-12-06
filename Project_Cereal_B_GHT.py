@@ -7,7 +7,6 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 scenes_dir = os.path.join(script_dir, 'scenes')
 models_dir = os.path.join(script_dir, 'models')
 
-# FIX: Updated model 26.jpg label (changed from 'Nesquick Pink' -> 'Nesquik Duo (Pink)')
 # Brand names corresponding to img_query_vector
 model_name_vector = [
     'Regular Nesquick',    # 0.jpg  (Product 1)
