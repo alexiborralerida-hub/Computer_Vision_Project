@@ -209,7 +209,7 @@ A later improvement included solving an issue related to the decoupling of geome
 
 \subsubsection{Sequential RANSAC}
 
-SIFT does not include colour information, so similar shaped graphics with a different background could be misinterpreted by it. RANSAC, on the other hand, has a greedy approach; it only selects the candidate with the highest amount of matches. If the candidate is not the correct one, it will be rejected by Mahalanobis threshold, so the output is no matches found, and RANSAC does not search for the next candidate. To correct that behaviour, the algorithm does a maximum of 3 retries, in which the pixels of an unsuccessful candidate are temporally removed to allow RANSAC look for a new geometry.
+Similar shaped graphics with a different background colour can be misinterpreted as SIFT does not include colour information. RANSAC, on the other hand, is an algorithm based on a greedy approach; it only selects the candidate with the highest amount of matches. The consequence is that if the highest amount of matches is obtained by the wrong cereal box (same shape, different background colour), the proposal will be rejected by Mahalanobis distance threshold, so the final output yields no matches found. Moreover, RANSAC is not designed to search for the next candidate. To correct that behaviour, whenever there is a wrong match the keypoints that were used for it are removed from the scene image, and a maximum of 3 retries are performed, so RANSAC can then look for new geometries.	
 
 
 \subsubsection{Color constancy}
@@ -262,10 +262,20 @@ To give some context, RANSAC was designed under the fundamental assumption that 
 
 Therefore, in Step A, the matching keypoints from the entire image are used in the homography. If multiple boxes of the same brand exist in the scene, RANSAC performs random sampling: it fetches random matching keypoints, evaluates the transformation matrix that they yield, and checks the matrix with other keypoints to see if they agree with that transformation (if they do so, they are inliers). It repeats this random drawing many times, and keeps the transformation that gathered the most inliers. To find a valid box, RANSAC must randomly  all random points from the exact same box, which is statistically suboptimal.\\
 
-To solve this, GHT clusters the matches previous to RANSAC. Each point is now described not by pixels but by its center $(X_c, Y_c)$, scale $s$ and rotation angle $\theta$. It casts votes of where the barycenter of the cereal box is located when a SIFT match is performed. It happens so because a matched keypoint knows its relative position to the center image, so after applying translation and rotation to the displacement vector it calculates a prediction of the center in the scene image, that gets accumulated in a 2D grid. Votes therefore will cluster around spatial peaks, and RANSAC is only run on the matches belonging to each peak, thus separating multiple instances.
+To solve this, GHT clusters the matches previous to RANSAC. Each point is now described not by pixels but by its center $(X_c, Y_c)$, scale $s$ and rotation angle $\theta$. It casts votes of where the barycenter of the cereal box is located when a SIFT match is performed. It happens so because a matched keypoint knows its relative position to the center image, so after applying translation and rotation to the displacement vector it calculates a prediction of the center in the scene image, that gets accumulated in a 2D grid. Votes then will cluster around spatial peaks, and RANSAC is only run on the matches belonging to each peak, thus separating multiple instances.
+
+\subsubsection{Crop method}
+
+A method alternative to the GHT proposed by the professor was explored, as in Step A a similar approach was tried. It is based on the fact that RANSAC only finds the shape with the highest amount of matches. Taking advantage of that, whenever there is a correct match, the keypoints are removed from the scene image and the algorithm is run again, to allow RANSAC to search for a new geometry.\\
+
+This method is run until no matches are found that qualify as correct ones by the set thresholds.\\
+
+Both methods reached the desired results, however we consider GHT to be more supported by theory. Still, we wanted to explore the idea that emerged during Step A. 
 
 
+\subsection{Step C - Whole shelve challenge}
 
+This section consisted in applying what was achieved so far in Step A and Step B and look at the results
 \newpage
 \ \thispagestyle{empty}
 
